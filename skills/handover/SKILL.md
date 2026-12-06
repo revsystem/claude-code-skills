@@ -19,13 +19,14 @@ description: Use when the user runs /handover, when a session is ending, when co
    - エラーや詰まりがあったポイントとその解消方法
    - 現在のgit状態（ブランチ名、未コミット・未プッシュのファイル、テスト実行結果）
    - cold-read順（次セッションが最初に読むべきファイルを、読む順に3〜5件）
-   - 駆動している Issue/PR と、関連する memory エントリ
+   - 駆動している Issue/PR と、関連する lessons / rules / memory エントリ
 5. 以下のテンプレートで引き継ぎノートを生成する。
 
 ## Quality Rules
 
 - 事実ベースで書く。推測・曖昧な表現は禁止。
 - 「捨てた選択肢と理由」は最重要セクション。次回同じ議論を繰り返さないために具体的に。
+- 引き継ぎノートには案件固有の状態と経緯を書く。今後の作業でも繰り返し使う恒久的な学びを `.claude/lessons/` や `~/.claude/rules/` に記録済みの場合は、同じ内容をここに重ねて書かず移動先のファイルパスを示す。
 - 各セクションは原則必須。該当なしの場合は「なし」と記載（「関連メモリ」など任意明記のセクションは省略可）。
 - 簡潔に、箇条書き中心。
 - セクションごとの具体的な書き方ルールは、下の記入例の各見出し直下のコメントに記載。
@@ -84,13 +85,11 @@ description: Use when the user runs /handover, when a session is ending, when co
 - PreCompactフックがsystemMessageを注入してもClaudeがファイルを書かない → compaction中はtool使用が制限される仕様のため → Stopフック方式に切り替えて解決
 
 ## 学び
-<!-- このセッション固有の非自明な知見のみ。一般論（「型安全性は重要」など）は書かない -->
-- Claude CodeのskillsとPlugin Agentsはfrontmatterフィールドが異なる（skills: description/matchのみ、agents: さらに多くのフィールド）
-- PreCompactフックのsystemMessageはJSON形式で出力しないとClaude Codeに無視される
-- PreCompactフックのsystemMessageはClaudeに届くが、compaction中はtool使用が制限されるためファイル書き込み不可
-- Stopフックでdecisionにblockを返すとClaudeがそのメッセージを受け取り指示として実行する
-- Stopフック入力のstop_hook_activeがtrueのときはスキップしないとdecision:block後に無限ループになる
-- Stopフック入力には文脈使用率が含まれないため、トランスクリプト末尾のusage（input+cache_read+cache_creation）からlive文脈のトークン数を算出する。文脈ウィンドウはmodel名から推定する（Opus 4.x=1M、Sonnet/Haiku=200K）。判別不能なSonnet 4.6 1M版や任意サイズはCONTEXT_WINDOW_OVERRIDEで上書きする
+<!-- この案件・セッション固有の非自明な知見を書く。一般論（「型安全性は重要」など）は書かない。恒久ルールとして .claude/lessons/ や ~/.claude/rules/ に移した知見は本文を重ねず移動先パスだけを示す -->
+- Skillsフロントマターは `mcpServers` をサポートしないため、MCP依存の処理はAgent定義側に置く必要がある
+- PreCompactフックのsystemMessageはJSON形式で出力しないとClaude Codeに無視され、さらにcompaction中はtool使用が制限されるためファイル書き込みには使えない
+- Stopフックでdecisionにblockを返すとClaudeがそのメッセージを受け取り指示として実行する。入力の `stop_hook_active` が `true` のときにスキップしないと無限ループになる
+- Stopフック入力には文脈使用率が含まれないため、トランスクリプト末尾のusage（input+cache_read+cache_creation）と実効auto-compactウィンドウから算出する（詳細は `.claude/lessons/stop-hook-compaction.md` に記録）
 - symlinkでディレクトリを張る場合、`ln -sf {dir}/` とスラッシュ付きで指定しないとシンボリックリンク自体がリンクされる
 
 ## 次にやること
