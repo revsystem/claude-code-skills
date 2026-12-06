@@ -2,6 +2,7 @@
 name: research-plan-annotate
 description: Deep design, research, plan writing, and annotation cycle for features and bug fixes that require understanding existing code. Produces spec.md, research.md, and plan.md artifacts with a task list ready for implementation.
 disable-model-invocation: true
+argument-hint: "[タスクの説明]"
 ---
 
 # Research → Plan → Annotate ワークフロー
@@ -34,6 +35,10 @@ reports（成果記録）は本スキルの駆動対象外。実装・検証完�
 各ステップはフェーズ番号で対応する（Design Spec=Phase 0、Research=Phase 1、Plan=Phase 2、Annotation=Phase 3、Todo=Phase 4、Handoff=Phase 5）。
 
 ## 着手前: ワークフロー宣言と深度選択
+
+起動時の引数: $ARGUMENTS
+
+引数が渡されている場合はその要求・対象を前提とし、空の場合は直前の会話から対象を把握する。成果物を Git 管理するリポジトリでは、ファイル作成前に現在のブランチを確認し、既定ブランチにいる場合は `git fetch origin` で最新化したうえで作業ブランチを作成する。
 
 Phase 0 に入る前に、今回どのフェーズをどの深度で実行するかを宣言し、合意を取る。フェーズ省略をその場の暗黙判断にせず、明示してから始める。
 
@@ -79,7 +84,7 @@ minimal では「設計判断が不要なため Phase 0 を省略し Phase 1 か
 ### spec.md の保存先
 
 プロジェクトルートの `.claude/docs/specs/` に `YYYY-MM-DD-<topic>-spec.md` として保存する。
-構成は `assets/spec-template.md` を読み、その雛形に従って記述する。「残決定事項」セクションは任意で、判断ポイントが無ければ省略する。
+構成は `${CLAUDE_SKILL_DIR}/assets/spec-template.md` を読み、その雛形に従って記述する。「残決定事項」セクションは任意で、判断ポイントが無ければ省略する。
 
 ### Design Spec 完了の基準
 
@@ -106,7 +111,7 @@ Researchの深掘りに入る前に、依頼内容に類似した実装がコー
    - 関連エンティティ名（User, Order, Session など）
    - 動詞（send, parse, validate, convert など）
 
-2. コードベースをgrep/findで横断検索する
+2. コードベースを `Grep` / `Glob` で横断検索する
    - 関数名・クラス名・モジュール名
    - ファイルパス・ディレクトリ名
    - 関連するコメント
@@ -119,39 +124,37 @@ Researchの深掘りに入る前に、依頼内容に類似した実装がコー
 #### ユーザーへの確認フロー
 
 類似実装が見つかった場合、Research深掘りの前に確認を求める。確認なしで深掘りに進まない。
-確認に使う高/中/低類似度の文面は `references/similarity-scan-prompts.md` を読み、その文面で方針を確認する。
+確認に使う高/中/低類似度の文面は `${CLAUDE_SKILL_DIR}/references/similarity-scan-prompts.md` を読み、その文面で方針を確認する。
 
 ユーザーから方針A（既存をそのまま使う）を選択された場合、Phase 2以降は省略してHandoffに進む。
 
 ### Subagentへの委譲判断（Research開始前に評価する）
 
-Researchを開始する前に、調査の性質を評価してsubagentに委譲するか判断する。ユーザーに確認せず、この基準で自律的に判断する。
+Researchを開始する前に、調査の性質を評価して組み込みの読み取り専用サブエージェント `Explore` に委譲するか判断する。数回のツール呼び出しで済む調査まで委譲するとオーバーヘッドが増えるため、広い探索や並列調査に限って使う。
 
-**`explore` subagentに委譲する（探索的な調査）:**
-- 調査対象ディレクトリが複数にまたがる、またはファイルパスが事前に不明
-- 読んだ後に直接編集するのではなく、「理解すること」が目的
-- 複数の独立したテーマを並列調査できる
-- 外部ドキュメント・Web検索が必要な調査
+`Explore` subagent に委譲する（広い探索・独立した並列調査）:
+- ファイルパスが事前に不明で、複数ディレクトリを広く探索する必要がある
+- 互いに独立した複数テーマ（例: APIエンドポイント／DBスキーマ／認証フロー）を並列調査できる
+- 調査対象が大きく、探索過程の大量出力を親コンテキストから隔離したい
 
-**親セッションで直接実施する（目的的な読み込み）:**
-- 読んだ直後に編集するファイル（StrReplaceのold_stringを正確に取得するため）
-- パスが自明で1〜2ファイルの確認にとどまる
-- 直前の会話コンテキストが調査方針に影響する場合
-- 類似実装スキャン（grepによる横断検索）
+親セッションで直接実施する（目的的な読み込み）:
+- パスが絞れており、数回の `Read` / `Grep` / `Glob` で確認できる
+- Phase 2 で変更スニペットを書く対象ファイル、または `Edit` で編集する前提で正確な行内容を読むファイル
+- 直前の会話コンテキストや `CLAUDE.md` の規約が調査方針に直結する場合（`Explore` は `CLAUDE.md` を読み込まずに起動するため、規約依存の観点は依頼文に含めるか親で読む）
+- 類似実装スキャン（`Grep` / `Glob` による横断検索）
 
-**subagentに委譲する場合の手順:**
-1. 調査指示を具体的に言語化する（対象ディレクトリ、調査観点、成果物パス）
+`Explore` subagent に委譲する場合の手順:
+1. 調査指示を具体的に言語化する（対象ディレクトリ、調査観点、返却項目）
 2. 独立したテーマが複数あるかを判断する:
-   - 単一テーマ → `explore` subagentを1つ起動する
-   - 独立した複数テーマ（例: APIエンドポイント／DBスキーマ／認証フロー）→ テーマごとに `explore` subagentを同時に起動し、並列調査する
-3. 各 `explore` subagentに以下を指示する:
+   - 単一テーマ → `Explore` subagent を1つ起動する
+   - 独立した複数テーマ → テーマごとに `Explore` subagent を同時に起動し、並列調査する
+3. 各 `Explore` subagent に以下を指示する（`Explore` は読み取り専用で `Write` / `Edit` を持たないため、ファイル作成は指示しない）:
    - 調査対象: 具体的なディレクトリ・モジュール名
    - 調査観点: 何を理解したいか（アーキテクチャ、データフロー、エラーハンドリング等）
-   - 成果物: `.claude/docs/research/YYYY-MM-DD-<topic>-research.md` に書く
-   - 返答形式: ファイル全文ではなく、要約と発見事項を返す（親セッションのコンテキストを圧迫しないため）
-4. subagent（並列起動した場合は全て）が完了したらresearch.mdを読み、Planフェーズに進む
+   - 返答形式: ファイル全文の転記ではなく、該当ファイルパス・行番号・要点・未確認事項に絞って返す（親セッションのコンテキストを圧迫しないため）
+4. subagent（並列起動した場合は全て）の完了後、返ってきた根拠箇所を必要に応じて親セッションで裏取りし、親セッションが `.claude/docs/research/YYYY-MM-DD-<topic>-research.md` に統合して書き出す
 
-> **注意**: subagentへの指示が曖昧だと的外れなresearch.mdになる。「何を・どこを・なぜ調べるか」を具体的に書く。並列起動する場合は、各テーマが互いに独立している（共有状態や順序依存がない）ことを確認してから起動する。
+注意: subagent への指示が曖昧だと的外れな調査結果になる。「何を・どこを・なぜ調べるか」を具体的に書く。並列起動する場合は、各テーマに順序依存がないことを確認してから起動する。
 
 ### 調査の進め方
 
@@ -171,7 +174,7 @@ Researchを開始する前に、調査の性質を評価してsubagentに委譲�
 ### research.mdの構成
 
 プロジェクトルートの `.claude/docs/research/` に `YYYY-MM-DD-<topic>-research.md` として保存する。
-構成は `assets/research-template.md` を読み、その雛形に従って記述する。
+構成は `${CLAUDE_SKILL_DIR}/assets/research-template.md` を読み、その雛形に従って記述する。
 
 ### Research完了の基準
 
@@ -209,8 +212,8 @@ plan.mdを書く前に、変更対象となるソースファイルを実際に�
 
 ### plan.mdの構成
 
-プロジェクトルートの `.claude/docs/plans/` に `YYYY-MM-DD-<feature-name>-plan.md` として保存する。
-構成は `assets/plan-template.md` を読み、その雛形に従って記述する。ヘッダの「深度」には着手前に宣言した深度（minimal / standard / comprehensive）を記録し、実装フェーズ（implement-verify-record）がゲート粒度の判断に読み取れるようにする。「残決定事項」セクションは任意で、判断ポイントが存在しない場合は省略する。
+プロジェクトルートの `.claude/docs/plans/` に `YYYY-MM-DD-<topic>-plan.md` として保存する。
+構成は `${CLAUDE_SKILL_DIR}/assets/plan-template.md` を読み、その雛形に従って記述する。ヘッダの「深度」には着手前に宣言した深度（minimal / standard / comprehensive）を記録し、実装フェーズ（implement-verify-record）がゲート粒度の判断に読み取れるようにする。「残決定事項」セクションは任意で、判断ポイントが存在しない場合は省略する。
 
 ### Plan完了の基準
 
@@ -270,7 +273,7 @@ spec.md / plan.md の「残決定事項」は選択式（A/B/C/D…）で提示�
 
 フェーズ（大区分）とタスク（個別ステップ）の2階層で構成する。各タスクは2〜5分で完了できる単位に分割する。
 タスクは独立実装可能なユニット単位でまとめ、並列化可能なユニットを明示する（subagent 並列委譲に接続）。
-書式は `assets/task-list-template.md` を読み、その雛形に従う。
+書式は `${CLAUDE_SKILL_DIR}/assets/task-list-template.md` を読み、その雛形に従う。
 
 ## Phase 5: Handoff
 
@@ -280,13 +283,13 @@ spec.md / plan.md の「残決定事項」は選択式（A/B/C/D…）で提示�
 >
 > - 設計仕様: `.claude/docs/specs/YYYY-MM-DD-<topic>-spec.md`
 > - 調査レポート: `.claude/docs/research/YYYY-MM-DD-<topic>-research.md`
-> - 実装計画: `.claude/docs/plans/YYYY-MM-DD-<feature-name>-plan.md`
+> - 実装計画: `.claude/docs/plans/YYYY-MM-DD-<topic>-plan.md`
 >
-> plan.md にユニット・グルーピング済みのタスクリストが入っています。実装は implement-verify-record スキルで、ユニットごとにゲート（実装 → 検証 → レビュー → 承認）を挟みながら進めます。次のように開始してください:
+> plan.md にユニット・グルーピング済みのタスクリストが入っています。実装は implement-verify-record スキルで、ユニットごとにリスク別のゲートを挟みながら進めます。次のように開始してください:
 >
-> 「/implement-verify-record この計画の実装を開始して」
+> 「/implement-verify-record <topic> の実装を開始して」
 >
-> implement-verify-record は承認なしに次のユニットへ進みません。全ユニット完了後、検証結果を `.claude/docs/reports/YYYY-MM-DD-<topic>-result.md` に記録します。
+> 中・高リスクのユニットは承認なしに次へ進まず、低リスクのユニットは検証結果と進捗を報告して進みます。全ユニット完了後、検証結果を `.claude/docs/reports/YYYY-MM-DD-<topic>-result.md` に記録します。
 
 ## 原則
 
@@ -299,9 +302,4 @@ spec.md / plan.md の「残決定事項」は選択式（A/B/C/D…）で提示�
 - 参照実装がある場合は積極的に活用する
 - research.mdは計画の根拠。plan.mdから参照できるようリンクする
 - 類似実装スキャンはResearch深掘りの前の必須ステップ。重複実装を防ぐために毎回実施する
-- reports（成果記録）は本スキルの駆動対象外。Handoff で申し送るにとどめ、スキルが直接 reports を作成しない
-
-## 付録: result.mdのテンプレート（参考）
-
-reports は検証結果・ポストマージレビュー・デプロイ結果など種類が多様なため、テンプレートは「必須の型」ではなく「参考の出発点」。プロジェクトの実態に合わせて自由に変形してよい。
-雛形が必要なら `assets/result-template.md` を読む。保存先はプロジェクトルートの `.claude/docs/reports/` に `YYYY-MM-DD-<topic>-result.md`。
+- reports（成果記録）は本スキルの駆動対象外。Handoff で申し送るにとどめ、スキルが直接 reports を作成しない（雛形は implement-verify-record 側の `assets/result-template.md` に置く）
