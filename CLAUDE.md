@@ -7,6 +7,7 @@
 - `hooks/` - Hook scripts (.sh files). Symlinked to `~/.claude/hooks/` by install.sh.
 - `.claude/docs/` - Design specs and implementation plans (committed to git).
 - `.claude/handovers/` - Session handover notes (committed to git).
+- `.claude/lessons/` - Project-specific lessons on skill, agent, and hook maintenance (committed to git).
 
 ## Install
 
@@ -25,11 +26,15 @@
 ## Testing
 
 - `bash tests/test_install.sh` — install.sh の回帰テスト（CLAUDE_CODE_DIR 環境変数で出力先をオーバーライド）
-- `bash tests/test_handover_hook.sh` — stop-handover-reminder.sh の回帰テスト（model 名 → 文脈ウィンドウ判定）
+- `bash tests/test_handover_hook.sh` — stop-handover-reminder.sh の回帰テスト（model 名・auto-compact 設定 → 実効ウィンドウ判定）
+- `claude plugin validate skills` / `claude plugin validate agents` — SKILL.md およびエージェント定義のフロントマター・構成検証
 
 ## Skill authoring rules
 
-- スキルファイルはセッション開始時にキャッシュされる。編集後のテストは新セッションで行う。
+- `~/.claude/skills/` や `.claude/skills/` 配下の `SKILL.md` はファイル監視でセッション中もライブ反映される（未反映時は `/reload-skills`）。ただし本リポジトリのスキルは `gh skill` でコピー配置され、さらに一度呼び出したスキル本文は会話履歴に残るため、更新後の動作確認は `gh skill` で反映したうえで新セッションで行う。
+- 付属ファイル（`assets/`、`references/`、`scripts/`）は相対パスではなく `${CLAUDE_SKILL_DIR}/...` で参照する。作業ディレクトリが変わっても解決が壊れない。
+- `SKILL.md` 本文中の `$ARGUMENTS` や `$0` は起動時に引数文字列へ置換される。引数を受け取る箇所は `起動時の引数: $ARGUMENTS` のように独立させ、説明文の中で変数名そのものを表記したい場合は `\$ARGUMENTS` とエスケープする。
+- 組み込みの `Explore` / `Plan` サブエージェントは `Write` / `Edit` を持たない読み取り専用であり、`CLAUDE.md` も読み込まずに起動する。サブエージェントに成果物ファイルの直接書き込みを指示せず、親セッションで統合執筆する。
 
 ## Agent authoring rules
 
@@ -42,4 +47,4 @@
 
 ## Working files
 
-- `.claude/docs/` and `.claude/handovers/` are committed to git and tracked in this repository.
+- `.claude/docs/`, `.claude/handovers/`, and `.claude/lessons/` are committed to git and tracked in this repository.
