@@ -2,6 +2,7 @@
 
 日時: YYYY-MM-DD
 深度: minimal | standard | comprehensive（着手前に宣言した深度を記録）
+関連仕様: [spec.mdへのパス（Phase 0 省略時は「なし（minimal）」）]
 関連調査: [research.mdへのパス]
 
 ## 概要

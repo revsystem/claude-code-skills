@@ -10,8 +10,8 @@ Claude Code のパーソナルスキル、エージェント、フックスク�
 | スキル | 概要 | 使い方 | 備考 |
 |--------|------|--------|------|
 | `handover` | セッション終了時に構造化された引き継ぎノートを生成し、次セッションへの文脈継続を支援する | `/handover` または「引き継ぎノートを生成して」 | Stop フックと連携 |
-| `research-plan-annotate` | 実装前に「調べる → 計画する → 注釈で磨く」を回し、`research.md` / `plan.md` を成果物とする | `/research-plan-annotate` | |
-| `implement-verify-record` | plan.md のユニットをゲート境界に、実装 → 検証 → レビュー → 承認をユニットごとに回し、`result.md` を記録する | `/implement-verify-record [トピック名]` | research-plan-annotate と連携 |
+| `research-plan-annotate` | 実装前に「設計 → 調べる → 計画する → 注釈で磨く」を回し、`spec.md` / `research.md` / `plan.md` を成果物とする | `/research-plan-annotate [タスクの説明]` | |
+| `implement-verify-record` | plan.md のユニットをリスク別ゲートで区切りながら実装・検証し、`result.md` を記録する | `/implement-verify-record [トピック名]` | research-plan-annotate と連携 |
 | `create-issue-pr` | 「Issue先に作成 → PRをIssueに紐付ける」運用を自動化。単独PR作成は行わない | `/create-issue-pr` | Issue・PR作成前に下書きの承認ゲートあり |
 | `backlog-create-issue` | Backlog の課題本文の書き方と、親子課題・Phase分割の切り方 | 「Backlog課題を作成して」など自然言語 | `using-bee` 前提。備考欄下記参照 |
 | `backlog-git-workflow` | Backlog Git でのブランチ・コミット・プルリクエストの進め方 | 「プルリクエストを作成して」など自然言語 | `using-bee` 前提。備考欄下記参照 |
@@ -200,7 +200,7 @@ CLAUDE.md の指示により、次のセッション開始時に Claude が自�
 
 ### implement-verify-record
 
-research-plan-annotate が作った plan.md を、ユニットごとにゲート（実装 → 検証 → レビュー → 承認）を挟みながら実装するワークフロースキルです。承認なしに次のユニットへ進みません。全ユニット完了後に `result.md` を記録します。
+research-plan-annotate が作った plan.md を、ユニットごとにリスク別のゲートで区切りながら実装するワークフロースキルです。中・高リスクのユニットは承認なしに次へ進まず、低リスクのユニットは検証結果と進捗を報告して次のユニットへ進みます。全ユニット完了後に `result.md` を記録します。
 
 引数なしで起動すると、`.claude/docs/plans/` の未完了 plan.md を新しい順に一覧提示し、どれを実装するか選ばせます（最新を自動選択しません）。
 
