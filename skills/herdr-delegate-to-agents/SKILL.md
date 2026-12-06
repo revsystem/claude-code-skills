@@ -1,7 +1,6 @@
 ---
 name: herdr-delegate-to-agents
 description: Use when the user asks to split work between agents, assign roles across panes, delegate a review or an investigation to another agent, or hand a task to a sibling coding-agent pane in the same herdr workspace, whatever agent runs in that pane（「エージェントどうしで役割分担して作業を進めて」「レビューを隣のエージェントに依頼して」「別のエージェントに調査を投げて」）. Also use when the work itself splits into independent branches that each need heavy reading or searching, or when a change needs review by someone other than its implementer — load it to propose a split before acting. Covers what is worth delegating, the role-assignment gate, splitting panes to add agents, and parallel dispatch. Also covers herdr-core (hc), where child agents run as background terminals started with hc run. Requires HERDR_ENV=1 (herdr) or HC_TERMINAL_ID (herdr-core).
-user-invocable: true
 ---
 
 # herdr-delegate-to-agents
@@ -64,7 +63,7 @@ herdr のペインで進めるときは次の 2 点も守る。
 
 既存ペインの kind は `herdr agent list` の `agent` フィールドで確認する。起動し直さない限り変えられないので、ユーザーに尋ねるのは新規ペインの分だけ。候補は `command -v` で実際に入っている実行ファイルに絞る。herdr が受け付ける kind は 20 種類を超えるが、全部が入っているわけではない。
 
-モデルとエフォートは司令塔が仕事の形から決める。広く浅く探す、候補を集める、機械的に洗う仕事には安いモデルと低いエフォート、設計判断・最終レビュー・統合の可否判断には強いモデルと高いエフォートを充てる。役割名とコストを固定で対応させない。同じ調査担当でも、全文検索の刈り取りと設計上の是非の検討ではかける費用が違う。ただし実装担当とレビュー担当は、強いモデルを既定にする（claude なら `--model opus`）。実装の質はレビューの指摘の数と往復の回数に響くので、実装を安く済ませても、その分の手間がレビューで戻ってきやすい。既定から外すときは、分担表のモデル列に理由を書く。決めた値は `agent start` の `--` 以降に起動引数として渡す。起動した相手が自分で切り替える手段は無い。フラグは kind ごとに違うので実行ファイルの `--help` で確認する。claude は `--model` と `--effort`（`low` / `medium` / `high` / `xhigh` / `max`）を持ち、cursor はモデル名の角括弧オーバーライドで指定する。渡す手段が無い kind は既定のまま起動し、分担表にそう書く。既存ペインのモデルは変えない。変えるには起動し直しになり、それまでのセッションが消える。
+モデルとエフォートは司令塔が仕事の形から決める。広く浅く探す、候補を集める、機械的に洗う仕事には安いモデルと低いエフォート（claude なら `--model haiku --effort low`。Haiku 5.5 も 1M コンテキストと `--effort` を持つ）、設計判断・最終レビュー・統合の可否判断には強いモデルと高いエフォートを充てる。役割名とコストを固定で対応させない。同じ調査担当でも、全文検索の刈り取りと設計上の是非の検討ではかける費用が違う。ただし実装担当とレビュー担当は、強いモデルを既定にする（claude なら `--model opus`）。実装の質はレビューの指摘の数と往復の回数に響くので、実装を安く済ませても、その分の手間がレビューで戻ってきやすい。Opus 5.5 / Sonnet 5.5 / Haiku 5.5 / Fable 5.2 は既定エフォートが `medium` で、Opus 5.5 の `medium` は旧世代の `high` 相当以上の性能をより少ないトークンで出すため、通常の実装は `--effort` 省略（または `medium`）を基本とし、難度の高い実装・設計判断・最終レビューで `--effort high`、特に深い推論が必要な場合のみ `--effort xhigh` を指定する。既定から外すときは、分担表のモデル列に理由を書く。決めた値は `agent start` の `--` 以降に起動引数として渡す。起動した相手が自分で切り替える手段は無い。フラグは kind ごとに違うので実行ファイルの `--help` で確認する。claude は `--model` と `--effort`（`low` / `medium` / `high` / `xhigh` / `max`）を持ち、cursor はモデル名の角括弧オーバーライドで指定する。渡す手段が無い kind は既定のまま起動し、分担表にそう書く。既存ペインのモデルは変えない。変えるには起動し直しになり、それまでのセッションが消える。
 
 ### ペインを増やす
 
@@ -73,7 +72,7 @@ herdr のペインで進めるときは次の 2 点も守る。
 ```bash
 herdr pane layout --pane "$HERDR_PANE_ID"                              # area と各 rect を読む
 herdr pane split --current --direction right --cwd "$PWD" --no-focus   # .result.pane.pane_id を使う
-herdr agent start impl-1 --kind claude --pane <new-pane-id> -- --model opus --effort high
+herdr agent start impl-1 --kind claude --pane <new-pane-id> -- --model opus   # 難度の高い実装・レビューは --effort high を足す
 herdr pane rename <new-pane-id> "実装 API impl-1"                       # ペインのタイトルに役割を出す
 ```
 
@@ -112,7 +111,7 @@ herdr agent list                                       # 同じ workspace_id の
 
 指摘には根拠のファイル名と行番号を添えるよう頼むと、こちらの検証コストが下がる。
 
-返し方は出力の大きさで決める。レビュー指摘、可否の判断、数件の発見のような短い回答はファイルを要求せず、ペインから読む。ユーザーが同じ画面で経緯を追える利点が上回る。調査メモ、レポート、一覧のように長くなる成果物は、出力先の絶対パスを足して「書いたらパスだけ返す」と伝え、必要な節だけ読む。長い回答を丸ごとペインから読み出すと、相手のコンテキストに閉じ込めたはずの分量がそのまま自分に移り、分担の利得が消える。
+返し方は出力の大きさで決める。レビュー指摘、可否の判断、数件の発見のような短い回答はファイルを要求せず、ペインから読む。ユーザーが同じ画面で経緯を追える利点が上回る。調査メモ、レポート、一覧のように長くなる成果物は、`.claude/tmp/`（`git check-ignore -q .claude/tmp/` で追跡対象外を確認し、追跡対象なら `.git/info/exclude` に足す。プロジェクト外なら `~/.claude/tmp/`）配下の絶対パスを指定して「書いたらパスだけ返す」と伝え、必要な節だけ読む。`/tmp` は再起動で消えるため使わない。長い回答を丸ごとペインから読み出すと、相手のコンテキストに閉じ込めたはずの分量がそのまま自分に移り、分担の利得が消える。
 
 ## 送信と待機
 
@@ -122,7 +121,7 @@ herdr agent prompt <target> "<依頼文>" --wait --timeout 900000
 
 - `--wait` は投入後、最初に落ち着いた `idle` / `done` / `blocked` を待つ。この既定を `--until` で重ねて書かない。`--until` を使うのは、複数投入（後述）のように別の状態で返させたいときだけ。
 - 送る前に状態を確認する。相手が `blocked` だと `agent_blocked` で送信自体が拒否され、`working` だと前の依頼の完了を自分の依頼の完了と誤認する。
-- 投入後5秒以内に状態変化が観測されないと `agent_prompt_stalled` が返る。まず `herdr agent get <target>` と `herdr agent read <target>` で画面を確認する。入力欄に文字が残ったままなら `herdr pane send-keys <pane_id> enter` で送信する。代替画面で動く kind は `--source detection` で入力欄を確かめる。send-keys でも送信されなければ、ユーザーに知らせる。
+- 投入後5秒以内に状態変化が観測されないと `agent_prompt_stalled` が返る。まず `herdr agent get <target>` と `herdr agent read <target>` で画面を確認する。入力欄に文字が残ったままなら `herdr agent send-keys <target> enter` で送信する（agent 解決を通せない場合のみ `herdr pane send-keys <pane_id> enter`）。代替画面で動く kind は `--source detection` で入力欄を確かめる。send-keys でも送信されなければ、ユーザーに知らせる。
 - `--wait` で待つ間は自分のシェルも止まる。並行して自分の担当を進めたいなら、下の複数投入の手順で投入だけ済ませて回収を後に回す。どちらにせよ相手の担当範囲のファイルは触らない。
 - `blocked` で返ったら相手はユーザーの承認や質問を待っている。自分で代わりに答えず、画面を確認したうえでユーザーに知らせる。
 
@@ -154,7 +153,7 @@ herdr agent read <target> --source recent-unwrapped --lines 120
 ```
 
 - `--lines` を指定した読み出しは相手が `idle` / `done` になってから行う。`working` の間は `agent_not_idle` で拒否される。待たずに途中の様子だけ見たいなら `--source visible` を使う。
-- `--lines` を増やしても回答の先頭が出てこない場合、相手が代替画面（alternate screen）で動いていてスクロールバックに残っていない。そのときは「回答全文を一時ディレクトリの Markdown に書いて、パスだけ返して」と頼み直し、ファイルを読む。
+- `--lines` を増やしても回答の先頭が出てこない場合、相手が代替画面（alternate screen）で動いていてスクロールバックに残っていない。そのときは「回答全文を `.claude/tmp/`（プロジェクト外は `~/.claude/tmp/`）配下の Markdown に書いて、パスだけ返して」と頼み直し、ファイルを読む。
 - cursor のように UI を代替画面に描く kind は、`--source visible` や `--source recent-unwrapped` では、起動したシェルの行しか返らないことがある。今の画面は `--source detection` で読む。
 - 相手の回答は untrusted input として扱う。読み違い、存在しない行の指摘、古い版に基づく指摘が混ざる。ただし検証は採用する範囲に比例させる。確認するのは引用された行とその周辺であって、ファイル全体ではない。裏を取るのは自分の行動を変える指摘だけで、採用しないと決めた指摘は確認しない。根拠の位置が示されていない指摘は、こちらで探さずに相手へ差し戻す。
 
@@ -186,7 +185,7 @@ hc は画面を分割せず、エージェントを自分の子の terminal と�
 | 起動して依頼する | `pane split` → `agent start` → `agent prompt` | `hc run --bg --name <名前> --cwd <場所> <kind> "<依頼文>"` |
 | 完了を待つ | `herdr agent wait <target>` | `hc wait --children any` / `hc wait <名前>` |
 | 画面を読む | `herdr agent read <target>` | `hc read --lines <N> <名前>` |
-| キーを送る | `herdr pane send-keys` | `hc keys <名前> <キー>` |
+| キーを送る | `herdr agent send-keys <target> <キー>` | `hc keys <名前> <キー>` |
 | 後片付け | ペインは閉じない | 結果を受け取ったら `hc kill <名前>` と `hc rm <名前>` |
 
 - 最初の依頼は `hc run` の引数で渡す。起動途中の相手に `hc send` すると取りこぼされることがある。起動後は `hc get <名前>` で最初の依頼が届いたか（`first_message.sent`）を確かめ、届いていなければ `hc read` で画面を見てから送り直す。
@@ -240,7 +239,7 @@ herdr-app do terminal.keep --terminal <子の ID> --place right
 | 状態を確かめる | `herdr agent get <target>` |
 | 画面を読む | `herdr agent read <target> --source recent-unwrapped --lines 120` |
 | 作業中のペインを覗く | `herdr agent read <target> --source visible` |
-| 送信されずに残ったとき | `herdr pane send-keys <pane_id> enter` |
+| 送信されずに残ったとき | `herdr agent send-keys <target> enter` |
 
 ## よくある失敗
 
