@@ -194,6 +194,7 @@ hc は画面を分割せず、エージェントを自分の子の terminal と�
 - 子が作業を始めるフォルダが初めての場所だと、claude は信頼確認のダイアログで止まる。`hc read --lines 0 <名前>` で画面を確かめ、自分で用意したフォルダなら `hc keys <名前> down enter` で答える。cursor-agent は起動引数に `--trust` を付けておけばダイアログが出ない。
 - codex は `--no-daemon` を付けて起動する。付けないと、コマンドが hc の外で実行される。既定のサンドボックスはネットワークに出られず、curl などは名前解決で失敗する。Web の取得や検索が要る仕事は、ネットワークを許可して起動するか、ほかの kind に渡す。
 - 状態を報告しないエージェント（`hc get` の `status` が `null` のもの。cursor-agent など）は、`hc wait --children all` で完了を判定できない。名前を指定した `hc wait <名前>` と、`hc send` の報告で受け取る。
+- `cursor-agent` が Grok Build の CLI を指している環境がある（`cursor-agent --help` の 1 行目が `Grok Build TUI`）。この CLI には `--trust` が無く、`--model` でモデルを選ぶ。選べるモデルは `cursor-agent --list-models` で確かめる。`hc run --bg --name <名前> --cwd <場所> cursor-agent --model grok-4.7 --permission-mode auto "<依頼文>"` で起動すると、権限の確認で止まらずに、依頼から `hc send` での完了報告まで進んだ（2026-12-12、13 ファイルの実装を約 10 分で終えた）。このとき `hc get` の `status` は `null` ではなく `{"app":"grok"}` で、`hc wait <名前>` も `working` を返した
 - 自分のシェルツールで `hc wait` を呼ぶ間は、自分も止まる。並行して自分の担当を進めたいなら、先に自分の作業を済ませてから待つ。
 
 ### 子をペインに並べる（Herdr アプリで見ているときだけ）
