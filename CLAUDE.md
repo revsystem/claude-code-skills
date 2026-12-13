@@ -4,7 +4,7 @@
 
 - `skills/` - Skill plugins (slash commands). Installed via `gh skill`.
 - `agents/` - Agent definitions (.md files). Symlinked to `~/.claude/agents/` by install.sh.
-- `hooks/` - Hook scripts (.sh files). Symlinked to `~/.claude/hooks/` by install.sh.
+- `hooks/` - Hook scripts (.sh and .py files). Symlinked to `~/.claude/hooks/` by install.sh.
 - `.claude/docs/` - Design specs and implementation plans (committed to git).
 - `.claude/handovers/` - Session handover notes (committed to git).
 - `.claude/lessons/` - Project-specific lessons on skill, agent, and hook maintenance (committed to git).
@@ -27,6 +27,7 @@
 
 - `bash tests/test_install.sh` — install.sh の回帰テスト（CLAUDE_CODE_DIR 環境変数で出力先をオーバーライド）
 - `bash tests/test_handover_hook.sh` — stop-handover-reminder.sh の回帰テスト（model 名・auto-compact 設定 → 実効ウィンドウ判定）
+- `uv run --no-project --with pytest pytest tests/test_claude_resume_osc7577.py` — claude-resume-osc7577.py の単体テスト（OSC 7577 報告の組み立てと mac、イベントごとの報告・消去の判定）
 - `claude plugin validate skills` / `claude plugin validate agents` — SKILL.md およびエージェント定義のフロントマター・構成検証
 
 ## Skill authoring rules
