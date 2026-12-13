@@ -63,7 +63,7 @@ if [ $# -eq 0 ]; then
   HOOKS_DST="${CLAUDE_DIR}/hooks"
   mkdir -p "${HOOKS_DST}"
   cleanup_obsolete "${HOOKS_DST}" hooks "${OBSOLETE_HOOKS[@]}"
-  for hook in "${REPO_DIR}/hooks"/*.sh; do
+  for hook in "${REPO_DIR}/hooks"/*.sh "${REPO_DIR}/hooks"/*.py; do
     [ -f "${hook}" ] || continue
     install_hook "${hook}"
   done

@@ -102,6 +102,7 @@ cd claude-code-skills
 ```text
 ~/.claude/agents/a11y-reviewer.md  →  {REPO}/agents/a11y-reviewer.md
 ~/.claude/hooks/stop-handover-reminder.sh  →  {REPO}/hooks/stop-handover-reminder.sh
+~/.claude/hooks/claude-resume-osc7577.py  →  {REPO}/hooks/claude-resume-osc7577.py
 ```
 
 3. **フックを `~/.claude/settings.json` に設定する**
@@ -119,10 +120,34 @@ cd claude-code-skills
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/claude-resume-osc7577.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/claude-resume-osc7577.py",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }
 ```
+
+`claude-resume-osc7577.py` は Program Resume Protocol に対応した端末（herdr-core など）で使う場合だけ登録します。
 
 4. **CLAUDE.md にセッション引き継ぎの指示を追加する**
 
@@ -178,6 +203,10 @@ CLAUDE.md の指示により、次のセッション開始時に Claude が自�
 - ~/.claude/hooks/stop-handover-reminder.sh
 - ~/.claude/settings.json
 ```
+
+### claude-resume-osc7577
+
+herdr-core の keep 端末が WSL の停止などで失われたとき、`claude --resume <session_id>` でセッションへ戻れるようにするフックです。SessionStart で再開用のコマンドと作業ディレクトリを OSC 7577（[Program Resume Protocol](https://www.superlogical.com/rex/docs/build/program-resume)）で端末へ報告し、ユーザーが `/exit` などで終了した SessionEnd（reason が `prompt_input_exit` か `logout`）で記録を消します。端末が `OSC7577_TOKEN` を設定していない環境、サブエージェント、パイプ出力の `claude -p` では何もしません。
 
 ### research-plan-annotate
 
@@ -271,7 +300,8 @@ claude-code-skills/
 ├── agents/
 │   └── a11y-reviewer.md            # a11y-reviewer エージェント定義
 └── hooks/
-    └── stop-handover-reminder.sh    # Stop フック（コンテキスト監視）
+    ├── stop-handover-reminder.sh    # Stop フック（コンテキスト監視）
+    └── claude-resume-osc7577.py     # SessionStart/End フック（OSC 7577 で再開コマンドを報告）
 ```
 
 `agents/{agent-name}.md` を編集すると、シンボリックリンク経由で即時反映されます。新しいエージェントを追加した後は `./install.sh` を再実行してリンクを作成してください。
