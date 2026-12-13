@@ -41,3 +41,19 @@ def test_pty_of_ignores_piped_output():
         assert hook.pty_of(proc.pid) is None
     finally:
         proc.kill()
+
+
+if __name__ == "__main__":
+    import sys
+
+    results = []
+    for name, fn in [(n, f) for n, f in list(globals().items()) if n.startswith("test_") and callable(f)]:
+        try:
+            fn()
+            print(f"  PASS: {name}")
+            results.append(True)
+        except Exception as e:
+            print(f"  FAIL: {name}: {e!r}")
+            results.append(False)
+    print(f"\nResults: {results.count(True)} passed, {results.count(False)} failed")
+    sys.exit(0 if all(results) else 1)

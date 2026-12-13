@@ -27,7 +27,7 @@
 
 - `bash tests/test_install.sh` — install.sh の回帰テスト（CLAUDE_CODE_DIR 環境変数で出力先をオーバーライド）
 - `bash tests/test_handover_hook.sh` — stop-handover-reminder.sh の回帰テスト（model 名・auto-compact 設定 → 実効ウィンドウ判定）
-- `uv run --no-project --with pytest pytest tests/test_claude_resume_osc7577.py` — claude-resume-osc7577.py の単体テスト（OSC 7577 報告の組み立てと mac、イベントごとの報告・消去の判定）
+- `python3 tests/test_claude_resume_osc7577.py` — claude-resume-osc7577.py の単体テスト（OSC 7577 報告の組み立てと mac、イベントごとの報告・消去の判定）
 - `claude plugin validate skills` / `claude plugin validate agents` — SKILL.md およびエージェント定義のフロントマター・構成検証
 
 ## Skill authoring rules
