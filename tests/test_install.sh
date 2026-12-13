@@ -25,6 +25,7 @@ echo "=== Test 1: no args → install hooks and agents (not skills) ==="
 d=$(run_install)
 assert_symlink  "${d}/agents/a11y-reviewer.md"  "agents installed"
 assert_symlink  "${d}/hooks/stop-handover-reminder.sh"    "hooks installed"
+assert_symlink  "${d}/hooks/claude-resume-osc7577.py"     "python hooks installed"
 assert_no_entry "${d}/skills/handover"                    "skills not installed by install.sh"
 
 echo "=== Test 2: agents:a11y-reviewer ==="
@@ -36,6 +37,11 @@ echo "=== Test 3: hooks:stop-handover-reminder.sh ==="
 d=$(run_install hooks:stop-handover-reminder.sh)
 assert_symlink  "${d}/hooks/stop-handover-reminder.sh"    "hook installed"
 assert_no_entry "${d}/agents/a11y-reviewer.md"  "agents not installed"
+
+echo "=== Test 3b: hooks:claude-resume-osc7577.py ==="
+d=$(run_install hooks:claude-resume-osc7577.py)
+assert_symlink  "${d}/hooks/claude-resume-osc7577.py"     "python hook installed"
+assert_no_entry "${d}/hooks/stop-handover-reminder.sh"    "other hooks not installed"
 
 echo "=== Test 4: multiple targets ==="
 d=$(run_install agents:a11y-reviewer hooks:stop-handover-reminder.sh)
