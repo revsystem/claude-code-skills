@@ -112,7 +112,11 @@ Issueの「テスト項目」にチェックリストを書いた場合、テス
 
 ```bash
 gh issue view <N> --json body -q .body >| .claude/tmp/issue-body.md
-# 該当項目のチェックボックスだけを Edit ツールで [x] にする
+```
+
+取得コマンドが失敗したとき、またはファイルが空のときは、書き戻さずに止まって報告する（空の本文で Issue を上書きしてしまうため）。取得できたら、該当項目のチェックボックスだけを `Edit` ツールで `[x]` にしてから書き戻す。
+
+```bash
 gh issue edit <N> --body-file .claude/tmp/issue-body.md
 ```
 
