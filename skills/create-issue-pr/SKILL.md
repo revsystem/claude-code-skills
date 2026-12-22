@@ -8,7 +8,7 @@ description: >
   remote. The Issue is the single source of truth for test items.
 disable-model-invocation: true
 argument-hint: "[Issue番号または関連キーワード]"
-allowed-tools: Bash(git status *), Bash(git branch *), Bash(git log *), Bash(git fetch *), Bash(git symbolic-ref *), Bash(git remote *), Bash(git check-ignore *), Bash(gh label list *), Bash(gh issue list *), Bash(gh repo view *), Bash(gh auth status *)
+allowed-tools: Bash(git status *), Bash(git branch *), Bash(git log *), Bash(git fetch *), Bash(git remote *), Bash(git check-ignore *), Bash(gh label list *), Bash(gh issue list *), Bash(gh repo view *), Bash(gh auth status *)
 ---
 
 # Issue先行PR作成
@@ -29,7 +29,7 @@ IssueとPRはリモートの共有状態であり、一度作成すると編集�
 
 ```bash
 git fetch origin
-default_branch=$(git symbolic-ref --short refs/remotes/origin/HEAD | sed 's|^origin/||')
+default_branch=$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name)
 git branch --show-current
 git status --short
 git log --oneline "origin/${default_branch}..HEAD"
@@ -39,6 +39,7 @@ gh auth status
 gh repo view --json nameWithOwner,visibility
 ```
 
+- 既定ブランチ名は `refs/remotes/origin/HEAD` から読まず、GitHub に問い合わせる。`origin/HEAD` は clone 時に作られたまま `git fetch` では更新されないため、既定ブランチの改名後も古い名前を指し続ける。
 - 既定ブランチ（`main` / `master` 等）にいる場合はここで停止し、先に作業ブランチを作成する。
 - PRに載せるべき変更が未コミットのまま残っている場合、先にコミットするかユーザーに確認する。
 - PR対象のコミットが1つも無い場合は、その旨を伝えて停止する。
@@ -82,8 +83,10 @@ Issue本文・PR本文・コミットメッセージのいずれにも、Claude 
 mkdir -p .claude/tmp
 git check-ignore -q .claude/tmp/
 issue_url=$(gh issue create --title "<タイトル>" --label "<ラベル>" --body-file .claude/tmp/issue-body.md)
-issue_number="${issue_url##*/}"
+echo "${issue_url##*/}"
 ```
+
+Bash の呼び出しごとにシェルが変わり変数は残らないため、以降の手順では、ここで得た番号（既存Issueを使う場合は手順2で定めた番号）をコマンドに直接書く。
 
 ### 5. ブランチをpushする
 
@@ -105,7 +108,15 @@ gh pr create --title "<PRタイトル>" --body-file .claude/tmp/pr-body.md
 
 ### 7. テスト結果をIssueに反映する
 
-Issueの「テスト項目」にチェックリストを書いた場合、テストを実際に実行してから `.claude/tmp/issue-body.md` の該当項目にチェックを付け、`gh issue edit "$issue_number" --body-file .claude/tmp/issue-body.md` で反映する（実行コマンドと結果を `gh issue comment` で残してもよい）。この時点で未実施の項目が残る場合は、チェックせずその旨をユーザーに伝えて締める。
+Issueの「テスト項目」にチェックリストを書いた場合、テストを実際に実行してから反映する。`gh issue edit --body-file` は本文全体を置き換えるので、手元に残った一時ファイルは使わず、直前にリモートの現在の本文を取得し、該当項目にだけチェックを付けて書き戻す。既存Issueを使った場合は手順4の一時ファイルが無いか別のIssueのものであり、新規作成した場合も作成後にリモートで本文が編集されている可能性があるため。
+
+```bash
+gh issue view <N> --json body -q .body >| .claude/tmp/issue-body.md
+# 該当項目のチェックボックスだけを Edit ツールで [x] にする
+gh issue edit <N> --body-file .claude/tmp/issue-body.md
+```
+
+実行コマンドと結果を `gh issue comment` で残してもよい。この時点で未実施の項目が残る場合は、チェックせずその旨をユーザーに伝えて締める。
 
 ## 注意（Gotchas）
 
