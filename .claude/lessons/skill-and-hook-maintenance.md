@@ -22,4 +22,4 @@ Claude Code の Bash ツールは呼び出しごとにシェルが変わり、�
 
 本文全体を置き換えるコマンド（`gh issue edit --body-file` など）に、前の手順で書き出した一時ファイルを再利用させない。既存の Issue を使う経路ではファイルが無いか、別の Issue の本文が残っている。書き戻す直前にリモートから現在の本文を取り直す。
 
-`git fetch` は `origin/<branch>` を更新するだけで、ローカルの既定ブランチも、すでにある `refs/remotes/origin/HEAD` も更新しない。作業ブランチは `git switch -c <name> origin/<default>` で切るよう書き、既定ブランチ名は `gh repo view --json defaultBranchRef` か `git remote show origin` で問い合わせる。
+`git fetch` は `origin/<branch>` を更新するだけで、ローカルの既定ブランチも、すでにある `refs/remotes/origin/HEAD` も更新しない。作業ブランチは `git switch -c <name> --no-track origin/<default>` で切るよう書き（`--no-track` が無いと upstream が既定ブランチになり、素の `git push` が失敗するか既定ブランチへ向かう）、既定ブランチ名は `gh repo view --json defaultBranchRef` か `git remote show origin` で問い合わせる。
