@@ -1,6 +1,6 @@
 ---
 name: implement-verify-record
-description: Gated implementation of a unit-grouped plan.md produced by research-plan-annotate. Runs each unit through implement, verify, human review, and approval before advancing, then records a result.md. The execution-phase counterpart to research-plan-annotate.
+description: Gated implementation of a unit-grouped plan.md produced by research-plan-annotate. Runs each unit through implement, verify, and a risk-based gate (human approval for medium and high risk, a progress report for low risk), then records a result.md. The execution-phase counterpart to research-plan-annotate.
 disable-model-invocation: true
 argument-hint: "[トピック名]"
 ---
@@ -23,7 +23,7 @@ research-plan-annotate が生成した plan.md のユニット・グルーピン
 
 起動時の引数: $ARGUMENTS
 
-実装ループに入る前に、現在のブランチと対象 plan.md を確定し、ユーザーの確認を取る。これが最初のゲート。
+実装ループに入る前に、対象 plan.md を確定し、ユーザーの確認を取る。これが最初のゲート。
 
 1. 起動時の引数で対象を指定された場合（例: `/implement-verify-record プロジェクトAの実装を開始して`）、その語を `.claude/docs/plans/` のファイル名・トピックslugに照合する。
    - 一意に決まれば、その plan.md と、ヘッダがリンクする spec.md / research.md を読み、「この計画を実装します」と対象パスを提示して確認を取る。
@@ -33,7 +33,7 @@ research-plan-annotate が生成した plan.md のユニット・グルーピン
 
 plan.md が見つからない場合は「plan.md が無い場合のフォールバック」へ進む。
 
-対象の計画が確定したら（フォールバックでユニット一覧を承認した場合も同じ）、実装に入る前に `git branch --show-current` で現在のブランチを確認する。既定ブランチにいる場合は `git fetch origin` のあと `git switch -c <ブランチ名> --no-track origin/<既定ブランチ>` で作業ブランチを作る。fetch が更新するのは `origin/<既定ブランチ>` だけで、ローカルの既定ブランチは古いままなので、派生元に `origin/` 側を明示する。ブランチ名は計画のトピックから決めるため、計画の確定より先に作らない。
+対象の計画が確定したら（フォールバックでユニット一覧を承認した場合も同じ）、実装に入る前に `git branch --show-current` で現在のブランチを確認する。既定ブランチにいる場合は `git fetch origin` のあと `git switch -c <ブランチ名> --no-track origin/<既定ブランチ>` で作業ブランチを作る。fetch が更新するのは `origin/<既定ブランチ>` だけで、ローカルの既定ブランチは古いままなので、派生元に `origin/` 側を明示する。既定ブランチ名は `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`（GitHub 以外は `git remote show origin` の HEAD branch）で確かめる。作業ブランチの名前は計画のトピックから決めるため、計画の確定より先に作らない。
 
 ## ゲート種別と自動選択
 
@@ -91,7 +91,7 @@ plan.md が見つからない、または計画スキルを通さず直接呼ば
 
 ## 完了: result.md 記録と Handoff
 
-全ユニットの実装と検証が終わり、各ユニットに割り当てたゲートをすべて通過したら、結果を result.md に記録する。進捗確認型のユニットには承認が無いので、承認の有無ではなく割り当てたゲートの通過で判定する。
+全ユニットの実装と検証が終わり、各ユニットに割り当てたゲートをすべて通過したら、結果を result.md に記録する。進捗確認型のユニットには承認が無いので、承認の有無ではなく割り当てたゲートの通過で判定する。minimal 深度では、最後に一度だけ行う diff レビューの承認もこのゲートに含める。
 
 保存先はプロジェクトルートの `.claude/docs/reports/` に `YYYY-MM-DD-<topic>-result.md`。構成は `${CLAUDE_SKILL_DIR}/assets/result-template.md`（reports は「参考の出発点」であり厳密な型ではない）に倣い、最低限つぎを含める: 冒頭に実装した spec.md / plan.md / research.md へのリンク、サマリ（合否・主要な発見）、検証内容（実行コマンドと結果）、残課題・次のアクション、結論。単体実行で上流アーティファクトが無い場合は、リンクを空にせず「上流計画なし（単体実行）」と明記する。
 
