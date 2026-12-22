@@ -15,3 +15,11 @@ Claude Code v2.1.334 以降、ネイティブ 1M コンテキストを持つモ�
 `bee 1.2.0` では `bee document edit <id> --body-file <file>` で既存ドキュメントの本文を更新できるが、`bee document create`、`bee issue create`、`bee pr create` には `--body-file` や `--description-file` が無い。作成時は `.claude/tmp/` に書き出したファイルを `-b "$(cat ...)"` または `-d "$(cat ...)"` で渡す。
 
 `bee document view <id> --json plain | jq -r .plain` が返す Pandoc Markdown には `{#H-1}` などの見出し属性が含まれる。変更しない見出しからこの属性を落として `bee document edit` に渡すと見出し ID が消えてアンカーリンクが壊れるため、属性を残したまま編集する。
+
+## 複数の手順にまたがるスキルのコマンド記述
+
+Claude Code の Bash ツールは呼び出しごとにシェルが変わり、シェル変数が引き継がれない。手順4で `issue_number=...` と代入し、手順7で `"$issue_number"` を参照するような書き方は、手順7で空の値になる。手順をまたぐ値は、その場で出力させてから、後続のコマンドに直接書くよう指示する（#130）。
+
+本文全体を置き換えるコマンド（`gh issue edit --body-file` など）に、前の手順で書き出した一時ファイルを再利用させない。既存の Issue を使う経路ではファイルが無いか、別の Issue の本文が残っている。書き戻す直前にリモートから現在の本文を取り直す。
+
+`git fetch` は `origin/<branch>` を更新するだけで、ローカルの既定ブランチも、すでにある `refs/remotes/origin/HEAD` も更新しない。作業ブランチは `git switch -c <name> origin/<default>` で切るよう書き、既定ブランチ名は `gh repo view --json defaultBranchRef` か `git remote show origin` で問い合わせる。
